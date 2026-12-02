@@ -8,18 +8,20 @@
 
 ```
 koubo-jingjian-skill/
-├── SKILL.md              # 主指令（流程 + 脚本调用）
+├── SKILL.md                       # 主指令（流程 + 脚本调用）
+├── CHANGELOG.md                   # 流程变更记录
 ├── README.md
 ├── scripts/
-│   ├── make_cover.py     # 封面：自动选帧 / 祛斑 / 滤镜 / 排版
-│   ├── bgm_mix.py        # BGM：循环 / EQ / 侧链混音
-│   ├── build.py          # 混音落盘 / 嵌封面 / 交付
-│   └── caption.js        # 双语字幕样式模板
+│   ├── make_cover.py              # 封面：自动选帧 / 祛斑祛痣 / 滤镜 / 排版
+│   ├── bgm_mix.py                 # BGM：循环 / EQ / 侧链混音
+│   ├── build.py                   # 混音落盘 / 嵌封面 / 交付
+│   └── caption.js                 # 双语字幕样式模板
 ├── assets/
-│   ├── Aa研宋.ttf        # 封面字体（详见下方版权声明）
-│   └── reverb_ir.wav     # 混响脉冲响应
+│   ├── Aa研宋.ttf                 # 封面字体（详见下方版权声明）
+│   └── reverb_ir.wav              # 混响脉冲响应
 └── references/
-    └── 执行手册.md        # 详细技术参数（改档位/排错时才读）
+    ├── 完整提示词.md              # 自包含可复用提示词（粘贴即用）
+    └── 执行手册.md                # 详细技术参数（改档位/排错时才读）
 ```
 
 ## 安装依赖
@@ -35,24 +37,30 @@ pip install numpy Pillow
 
 给 AI 发视频文件 + 封面标题（可带副标题），例如：
 
-> 处理这段口播视频，封面标题「努力温饱」，副标题「看完你会重新认识努力」
+> 处理这段口播视频，封面标题「运气努力」
 
-默认标准：精剪硬切、双语字幕、祛斑 100、不加 BGM、3:4 封面、只交付带内嵌封面的成片。需要改档位（BGM、字幕位置、剪头尾、指定封面帧）直接说明。
+默认标准：开头留 0.6s、硬切无转场、双语字幕、视频美颜祛斑祛痘 100/磨皮 0、**不加 BGM**、3:4 封面四角大字、只交付带内嵌封面的成片 + 一张封面 JPEG。
+
+**封面顺序（硬规则）**：先美颜 → **加字幕之前**导出无字幕中间片 → 从该片抽帧做封面 → 恢复字幕再导正式成片。禁止从带字幕的成片抽封面。封面祛斑默认 `--retouch 40`（美颜素材上用 100 会把脸做成鬼脸）。
+
+需要改档位（BGM、字幕位置、字符替换、剪头尾、指定封面帧、画中画位置）直接说明，或看 `references/完整提示词.md` 末尾的「本次变更」。
 
 ## 脚本也可以单独调用
 
 ```bash
-# 封面
-python3 scripts/make_cover.py --src 视频.mp4 --title 努力温饱 --work ./out --retouch 100
+# 封面（源必须是美颜无字幕中间片）
+python3 scripts/make_cover.py --src 美颜无字幕.mp4 --title 运气努力 \
+    --work ./out --retouch 40 --crop 0,0,1080,1440
 
 # BGM 三步（仅指定素材时）
 python3 scripts/bgm_mix.py loop  --src 音乐.mp3 --work ./out --voice 人声.mp4
 python3 scripts/bgm_mix.py eq    --music ./out/music_loop.wav --work ./out
-python3 scripts/bgm_mix.py mix   --voice 人声.mp4 --music ./out/eqD_rev.wav --work ./out --out 成片.mp4
+python3 scripts/bgm_mix.py mix   --voice 人声.mp4 --music ./out/eqD_rev.wav \
+                                 --work ./out --percent 18 --duck 9
 
-# 嵌封面 + 交付
+# 嵌封面 + 交付（只交付一张 JPEG）
 python3 scripts/build.py cover   --video 成片.mp4 --cover ./out/封面.jpg --out 成片_带封面.mp4
-python3 scripts/build.py deliver --video 成片_带封面.mp4 --title 努力温饱 --cover ./out/封面.png
+python3 scripts/build.py deliver --video 成片_带封面.mp4 --title 运气努力 --cover ./out/封面.jpg
 ```
 
 交付目录默认 `~/Desktop/国学自媒体/<标题>/`，可用环境变量 `KOUBO_DELIVER_ROOT` 覆盖。

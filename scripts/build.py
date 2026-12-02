@@ -94,26 +94,19 @@ def cmd_deliver(args):
         shutil.move(tgt, os.path.join(bak, f'{base}.{time.strftime("%Y%m%d-%H%M%S")}.bak'))
     shutil.copy2(args.video, tgt)
 
-    # 3:4 封面图一并交付（PNG 原图 + JPEG）
+    # 3:4 封面图只交付一张（2026-12-02 用户要求）：优先 --cover 指定的 JPEG
     covers = []
     if args.cover and os.path.exists(args.cover):
         covers.append(args.cover)
-    src_dir = os.path.dirname(os.path.abspath(args.video))
-    import glob
-    for pat in (f'封面_{args.title}.jpg', f'封面_{args.title}.png',
-                f'封面_{args.title}_*.png', f'封面_{args.title}_*.jpg'):
-        for p in sorted(glob.glob(os.path.join(src_dir, pat))):
-            if p not in covers:
-                covers.append(p)
-    # 封面若与视频不在同一目录，按标题在整棵工作目录里找 PNG 原图
-    if not any(p.lower().endswith('.png') for p in covers):
-        base = os.path.basename(args.cover) if args.cover else ''
-        stem = os.path.splitext(base)[0] if base else f'封面_{args.title}'
-        for p in sorted(glob.glob(os.path.join(src_dir, '**', f'{stem}*.png'),
-                                  recursive=True)):
-            if p not in covers:
-                covers.append(p)
+    else:
+        src_dir = os.path.dirname(os.path.abspath(args.video))
+        import glob
+        for pat in (f'封面_{args.title}.jpg', f'封面_{args.title}.png'):
+            found = sorted(glob.glob(os.path.join(src_dir, pat)))
+            if found:
+                covers.append(found[0])
                 break
+    covers = covers[:1]
     for c in covers:
         dst = os.path.join(d, os.path.basename(c))
         if os.path.exists(dst):

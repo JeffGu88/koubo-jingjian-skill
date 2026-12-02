@@ -4,14 +4,18 @@
 =================================================
 用法:
     python3 make_cover.py --src <原视频> --title 努力温饱 --work <工作目录>
-                          [--time auto] [--crop auto] [--layout auto] [--retouch 100]
+                          [--time auto] [--crop auto] [--layout auto] [--retouch 40]
+
+封面来源（2026-12-02 用户定为默认）：先美颜祛斑祛痣，**加字幕之前**从
+    「美颜无字幕」中间片截帧；禁止从带字幕的最终成片抽封面。
 
 流程:
     1) 自动选帧：从视频中挑一帧人物清晰、面部在画面上部的画面
        （无 cv2/mediapipe，用「锐度 + 上部肤色集中度 + 眼部睁开度」打分）
        然后自动裁成 3:4 (1080x1440)。从视频截取的封面帧不做水平翻转。
-    2) 频率分离祛斑：只对局部暗斑做正向提亮，保留高频毛孔纹理，不手绘、不磨皮、不改五官
-       （--retouch 强度档位，80 = 旧版效果，100 = 默认更强 25%）
+    2) 频率分离祛斑 + 祛痣：先对局部暗斑正向提亮，再按局部肤色参考清掉脸颊/下巴的
+       离散斑点与痣；高频毛孔纹理原样保留，不手绘、不磨皮、不改五官
+       （--retouch 强度档位，40 = 默认；100 会在美颜后素材上叠加过度，把脸做成「鬼脸」，禁止用于成片抽帧）
     3) 电影感滤镜：低饱和 / 阴影偏青高光偏暖 / 柔和 S 曲线 / 轻暗角 / 细颗粒（只作用于底图）
     4) 标题文字：Aa研宋，金色 #EBC350 + 黑色描边 12px + 60% 黑阴影（偏移 3,14）
        文字层在滤镜之后叠加，保持金色鲜艳不受调色影响
@@ -212,6 +216,34 @@ def frequency_sep_retouch(img, strength=100):
     delta = np.asarray(delta_img).astype(np.float32)
     out = np.clip(a + delta[..., None], 0, 255).astype(np.uint8)
     return Image.fromarray(out)
+
+
+def remove_spots_moles(img, strength=100):
+    """清掉脸颊/下巴的离散斑点与痣，保留毛孔纹理，不动眼鼻唇。
+
+    用「局部最亮邻域」作肤色参考，只把低于参考的低频凹陷提亮；
+    高频细节（毛孔/肤质）不加改动。区域按 1080x1440 特写口播画幅标定。
+    """
+    k = max(0.0, min(1.5, strength / 100.0))
+    if k <= 0:
+        return img
+    a = np.asarray(img).astype(np.float32)
+    lo = np.asarray(img.filter(ImageFilter.GaussianBlur(2))).astype(np.float32).mean(axis=2)
+    ref = np.asarray(img.convert('L').filter(ImageFilter.MaxFilter(15))).astype(np.float32)
+    dip = ref - lo
+    region = np.zeros((H, W), np.float32)
+    for cx, cy, rx, ry in [(345, 875, 155, 235), (735, 875, 155, 235),
+                           (540, 1130, 200, 95)]:
+        region = np.maximum(region, np.clip(
+            (1 - ((XX - cx) / rx) ** 2 - ((YY - cy) / ry) ** 2) * 2.2, 0, 1))
+    lum = a.mean(axis=2)
+    skin = (a[..., 0] > a[..., 1] + 5) & (a[..., 1] > a[..., 2] + 1) & (lum > 60)
+    spot = np.clip((dip - 4.0) / 8.0, 0, 1)
+    w = region * skin * spot
+    w = np.asarray(Image.fromarray((np.clip(w, 0, 1) * 255).astype(np.uint8))
+                   .filter(ImageFilter.GaussianBlur(3))).astype(np.float32) / 255.0
+    delta = (np.clip(dip - 1.0, 0, 50.0 * k) * w)[..., None]
+    return Image.fromarray(np.clip(a + delta, 0, 255).astype(np.uint8))
 
 
 def cinematic(img):
@@ -708,7 +740,7 @@ def main():
     ap.add_argument('--crop', default='auto', help='裁剪区 left,top,right,bottom，auto=自动')
     ap.add_argument('--layout', default='auto',
                     help='auto/corners/diagonal/ring/pyramid/vertical/bottom')
-    ap.add_argument('--retouch', type=int, default=100, help='封面祛斑强度 0-100')
+    ap.add_argument('--retouch', type=int, default=40, help='封面祛斑强度 0-100（默认 40，100 会在美颜素材上过度处理）')
     ap.add_argument('--size', type=int, default=0, help='强制主标题字号，0=按字数自动')
     ap.add_argument('--sub-size', type=int, default=0, help='强制副标题字号，0=自动')
     args = ap.parse_args()
@@ -744,6 +776,7 @@ def main():
 
     # 2) 频率分离祛斑 + 电影感滤镜（中间结果不再写盘，省两次 1.8MB PNG 编码）
     retouched = frequency_sep_retouch(base, strength=args.retouch)
+    retouched = remove_spots_moles(retouched, strength=args.retouch)
     canvas = cinematic(retouched)
 
     # 3) 文字层

@@ -1,3 +1,16 @@
+// 字幕字符替换（可选）：本次内容需要把某字显示成 emoji/别的字时在这里加映射。
+// 例：把「钱」显示成钱袋 → const REPLACEMENTS = { "钱": "💰" };
+// 只改渲染文本，不改 ASR 卡片原文；重点词染色游标仍按原文长度推进，否则会错位。
+const REPLACEMENTS = {};
+
+function applyReplacements(s) {
+  let out = String(s || "");
+  for (const [from, to] of Object.entries(REPLACEMENTS)) {
+    out = out.split(from).join(to);
+  }
+  return out;
+}
+
 // 重点词（整词染黄 #FFE45C，无底色，不做跟读逐字变色）
 const KEYWORDS = [
   "命运", "运气", "正反馈", "顺风顺水", "大财", "温饱",
@@ -98,26 +111,27 @@ export default function mount({ root }) {
     const line = document.createElement("div");
     line.style.cssText = [
       "display:flex", "flex-wrap:wrap", "justify-content:center", "align-items:center",
-      "max-width:96%", "line-height:1.3", "font-family:'Songti SC',serif",
+      "max-width:96%", "line-height:1.3", "font-family:'Songti SC','Apple Color Emoji',serif",
       "font-size:54px", "font-weight:700", "color:#FFFFFF",
       "-webkit-text-stroke:3px #000000", "paint-order:stroke fill",
       "text-shadow:0 3px 14px rgba(0,0,0,0.85)",
     ].join(";");
 
     words.forEach((w) => {
-      const text = String(w.text || "");
+      const raw = String(w.text || "");
+      const text = applyReplacements(raw);
       const span = document.createElement("span");
       span.textContent = text;
       let emphasized = false;
-      for (let i = 0; i < normalize(text).length; i++) {
+      for (let i = 0; i < normalize(raw).length; i++) {
         if (marks[cursor + i]) { emphasized = true; break; }
       }
-      cursor += normalize(text).length;
+      cursor += normalize(raw).length;
       if (emphasized) span.style.color = "#FFE45C";
       line.appendChild(span);
     });
 
-    if (!words.length) line.textContent = fullText;
+    if (!words.length) line.textContent = applyReplacements(fullText);
     root.appendChild(line);
 
     const english = translationFor(fullText);
