@@ -64,28 +64,26 @@ python3 $S/make_cover.py --src <美颜无字幕中间片> --title <主标题> \
 - 四角版式按 3:4 画面四边对称留白约 40px；底部版式所有行等宽、左右贴齐 40px 边距，字号尽量放大铺满画面。
 - 文字层直接叠在原色底图上（传 `--filter` 时才叠在滤镜之后）；字序按阅读顺序。
 
-## 五、BGM（默认不加）
+## 五、BGM（默认不加；指定素材则直接在 ChatCut 里做）
 
 - **用户没指定 BGM 素材 → 完全不加**，交付纯人声版，跳过本节。
-- 指定素材 → 三步链，音量 = 人声电平的 **18%**（约比人声低 14.9dB，侧链闪避 9dB）：
-
-```bash
-S=scripts   # 在 skill 根目录执行；WORK 为本次工作目录
-python3 $S/bgm_mix.py loop  --src <BGM素材> --work $WORK --voice <纯人声成片.mp4>
-python3 $S/bgm_mix.py eq    --music $WORK/music_loop.wav --work $WORK
-python3 $S/bgm_mix.py mix   --voice <纯人声成片.mp4> --music $WORK/eqD_rev.wav \
-                            --work $WORK --percent 18 --duck 9
-```
-- `build.py mix` 会把成品归一到约 **−16.7 LUFS / LRA 5.0 / TP −1.5dBFS**；固定 13.5dB 增益对不同响度源片不自适应，按实测 LUFS 补增益。
+- 指定素材 → **直接在 ChatCut 时间线上做**，**不闪避**、不走 `loop→eq→mix` 外部链（2026-12-02 用户定，覆盖旧链）。其他剪辑软件用等价操作：新建音轨、关闭 ducking、设固定音量。
+  1. 原曲短于成片：先用 `bgm_mix.py loop` 只生成等功率交叉淡化循环铺满时长（**不做** EQ/混响/闪避）。
+  2. `push_asset` 导入 → `edit_track action=create type=audio audioDucking:null`（明确关闪避）→ `edit_item` 铺满时间线，`decibelAdjustment=<目标BGM RMS − 音乐素材RMS>`，尾部 `fadeOutDurationFrames:60`。
+     - 目标 BGM RMS = 人声 RMS − **14.9 dB**（18% 口径）；`decibelAdjustment = 目标RMS − 音乐素材RMS`。
+     - 《运气努力》实测：音乐循环 −14.91、人声 −36.11 → 目标 −51.01 → dB **−36.3**，导出后 BGM 分量 −51.16 ✅
+  3. `export format=video resolution=1080p fps=59.94 codec=h264` 导出。
+  4. 仅做**整体响度归一**到约 −16.7 LUFS / TP −1.5dBFS：`ffmpeg -af "volume=<实测补增益>dB,alimiter=limit=0.8413:attack=5:release=50:level=disabled:asc=disabled"`，**不是混音**，BGM/人声相对关系保持 ChatCut 里的设置。
+- ⚠️ 不要用 `build.py mix` 归一 ChatCut 导出片——它会丢掉刚做的音轨、换回外部 `mix_raw`。
+- 旧链 `bgm_mix.py eq/mix` 脚本保留，仅当用户明确要闪避时才用。
 
 ## 六、导出与交付（脚本）
 
 剪辑工具导出 **1080p / 59.94fps / H.264** 后：
 
 ```bash
-# 有 BGM 时把混音落盘（无 BGM 跳过）
-python3 $S/build.py mix --voice <人声成片.mp4> --mix $WORK/mix_raw.f32 \
-                        --work $WORK --out <成片>.mp4
+# BGM 已在 ChatCut 内加好；如需整体响度归一，用 ffmpeg volume+alimiter（见第五节），
+# 不要用 build.py mix 覆盖 ChatCut 音轨。
 
 # 嵌封面（attached_pic，视频音频 -c copy 不重编码）
 python3 $S/build.py cover --video <成片>.mp4 --cover <封面>.jpg --out <成片>_带封面.mp4

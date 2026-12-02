@@ -46,3 +46,12 @@
 - `scripts/make_cover.py`：参数反转为 `--filter`（仅当用户明确要电影感时才加，沿用旧参数），
   `--no-filter` 保留为隐藏兼容项；文档与提示词同步。
 - 交付《运气努力》无滤镜封面，重新嵌入 attached_pic 并替换成片。
+
+## 2026-12-02 12:25 补充：BGM 直接在 ChatCut 里做（不闪避）
+
+- 用户听完 A/B 对比后定：**不需要闪避，BGM 直接在 ChatCut 里做**。覆盖 12-01 的 `bgm_mix.py` 三步闪避链默认。
+- 新流程：短曲先用 `bgm_mix.py loop` 只循环铺满时长 → `push_asset` 导入 → `edit_track` 新建音轨且 `audioDucking:null` → `edit_item` 铺满时间线、固定 `decibelAdjustment`（目标 BGM RMS = 人声 RMS −14.9dB，18% 口径）、尾部 fadeOut 60 帧 → `export` → `ffmpeg volume+alimiter` 整体响度归一到 −16.7 LUFS。
+- ⚠️ 不要用 `build.py mix` 归一 ChatCut 导出片，会丢掉刚在 ChatCut 做的音轨。
+- 《运气努力》实测：音乐循环 RMS −14.91、人声 −36.11 → dB −36.3 → 导出 BGM 分量 −51.16 ✅，成品 −16.6 LUFS / TP −1.4。
+- `bgm_mix.py` 的 `eq`/`mix` 脚本保留，仅当用户明确要闪避时使用。
+- `SKILL.md` / `README.md` / `references/完整提示词.md` / `references/执行手册.md` 同步。

@@ -13,7 +13,7 @@ koubo-jingjian-skill/
 ├── README.md
 ├── scripts/
 │   ├── make_cover.py              # 封面：自动选帧 / 祛斑祛痣 / 原色无滤镜 / 排版
-│   ├── bgm_mix.py                 # BGM：循环 / EQ / 侧链混音
+│   ├── bgm_mix.py                 # BGM：只用于 loop 铺满时长（EQ/侧链为旧链，仅明确要闪避时用）
 │   ├── build.py                   # 混音落盘 / 嵌封面 / 交付
 │   └── caption.js                 # 双语字幕样式模板
 ├── assets/
@@ -39,7 +39,7 @@ pip install numpy Pillow
 
 > 处理这段口播视频，封面标题「运气努力」
 
-默认标准：开头留 0.6s、硬切无转场、双语字幕、视频美颜祛斑祛痘 100/磨皮 0、**不加 BGM**、3:4 封面四角大字**原色无滤镜**、只交付带内嵌封面的成片 + 一张封面 JPEG。
+默认标准：开头留 0.6s、硬切无转场、双语字幕、视频美颜祛斑祛痘 100/磨皮 0、**不加 BGM**（指定素材则直接在 ChatCut 内加固定音量、不闪避）、3:4 封面四角大字**原色无滤镜**、只交付带内嵌封面的成片 + 一张封面 JPEG。
 
 **封面顺序（硬规则）**：先美颜 → **加字幕之前**导出无字幕中间片 → 从该片抽帧做封面 → 恢复字幕再导正式成片。禁止从带字幕的成片抽封面。封面默认 `--retouch 0`，完全跳过祛斑祛痣（源片已处理，二次叠加会做成鬼脸）；默认**不加滤镜**，底图原色直出（滤镜会压暗肤色、视觉上把斑痣显出来），仅用户明确要求时传 `--filter`。
 
@@ -52,11 +52,11 @@ pip install numpy Pillow
 python3 scripts/make_cover.py --src 美颜无字幕.mp4 --title 运气努力 \
     --work ./out --retouch 0 --crop 0,0,1080,1440
 
-# BGM 三步（仅指定素材时）
-python3 scripts/bgm_mix.py loop  --src 音乐.mp3 --work ./out --voice 人声.mp4
-python3 scripts/bgm_mix.py eq    --music ./out/music_loop.wav --work ./out
-python3 scripts/bgm_mix.py mix   --voice 人声.mp4 --music ./out/eqD_rev.wav \
-                                 --work ./out --percent 18 --duck 9
+# BGM（仅指定素材时）：短曲先 loop 铺满，再在 ChatCut 内加音轨、固定音量、不闪避
+python3 scripts/bgm_mix.py loop --src 音乐.mp3 --work ./out --voice 人声.mp4
+# ChatCut: push_asset → edit_track(audioDucking:null) → edit_item(decibelAdjustment=目标RMS−素材RMS)
+#          → export → ffmpeg volume+alimiter 整体归一到 −16.7 LUFS（不重混音）
+# 旧链 bgm_mix.py eq/mix 仅当用户明确要闪避时才用
 
 # 嵌封面 + 交付（只交付一张 JPEG）
 python3 scripts/build.py cover   --video 成片.mp4 --cover ./out/封面.jpg --out 成片_带封面.mp4
