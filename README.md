@@ -18,7 +18,8 @@ koubo-jingjian-skill/
 │   └── caption.js                 # 双语字幕样式模板
 ├── assets/
 │   ├── Aa研宋.ttf                 # 封面字体（详见下方版权声明）
-│   └── reverb_ir.wav              # 混响脉冲响应
+│   ├── reverb_ir.wav              # 混响脉冲响应
+│   └── bgm/                       # 3 个常用 BGM + MANIFEST.md（raw 直链 / 电平 / 音量算法）
 └── references/
     ├── 完整提示词.md              # 自包含可复用提示词（粘贴即用）
     └── 执行手册.md                # 详细技术参数（改档位/排错时才读）
@@ -64,6 +65,12 @@ python3 scripts/build.py deliver --video 成片_带封面.mp4 --title 运气努�
 ```
 
 交付目录默认 `~/Desktop/国学自媒体/<标题>/`，可用环境变量 `KOUBO_DELIVER_ROOT` 覆盖。
+
+## BGM 素材库
+
+`assets/bgm/MANIFEST.md` 收录 3 个常用 BGM（`huanghun.mp3` / `xilou.mp3` / `yinde.mp3`）的时长、电平、推荐音量算法与 raw 直链，方便在别的 AI / 别的设备上直接拉取调用。
+
+> **版权提醒**：这些是商用音乐文件，本仓库为公开仓库。公开分发或使用前请自行确认版权授权；建议把仓库设为 private 后再存放这类素材。
 
 ## 字体版权声明
 

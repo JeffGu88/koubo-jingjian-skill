@@ -67,6 +67,7 @@ python3 $S/make_cover.py --src <美颜无字幕中间片> --title <主标题> \
 ## 五、BGM（默认不加；指定素材则直接在 ChatCut 里做）
 
 - **用户没指定 BGM 素材 → 完全不加**，交付纯人声版，跳过本节。
+- 本 skill 自带 3 个常用 BGM：`assets/bgm/`（`huanghun.mp3` / `xilou.mp3` / `yinde.mp3`），时长、电平、raw 直链与音量算法见 `assets/bgm/MANIFEST.md`；用户在别的 AI 上也可按直链下载调用。
 - 指定素材 → **直接在 ChatCut 时间线上做**，**不闪避**、不走 `loop→eq→mix` 外部链（2026-12-02 用户定，覆盖旧链）。其他剪辑软件用等价操作：新建音轨、关闭 ducking、设固定音量。
   1. 原曲短于成片：先用 `bgm_mix.py loop` 只生成等功率交叉淡化循环铺满时长（**不做** EQ/混响/闪避）。
   2. `push_asset` 导入 → `edit_track action=create type=audio audioDucking:null`（明确关闪避）→ `edit_item` 铺满时间线，`decibelAdjustment=<目标BGM RMS − 音乐素材RMS>`，尾部 `fadeOutDurationFrames:60`。

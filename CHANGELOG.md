@@ -55,3 +55,9 @@
 - 《运气努力》实测：音乐循环 RMS −14.91、人声 −36.11 → dB −36.3 → 导出 BGM 分量 −51.16 ✅，成品 −16.6 LUFS / TP −1.4。
 - `bgm_mix.py` 的 `eq`/`mix` 脚本保留，仅当用户明确要闪避时使用。
 - `SKILL.md` / `README.md` / `references/完整提示词.md` / `references/执行手册.md` 同步。
+
+## 2026-12-02 12:30 补充：BGM 素材入库
+
+- 新增 `assets/bgm/`：`huanghun.mp3`（27.61s / RMS −14.68）、`xilou.mp3`（44.96s / −14.55）、`yinde.mp3`（54.91s / −13.10）。
+- 用英文文件名避免跨 AI 调用时中文路径编码问题；`assets/bgm/MANIFEST.md` 记录原始名称、时长/峰值/RMS、raw 下载直链与 18% 口径的 `decibelAdjustment` 算法。
+- `SKILL.md` / `README.md` 加入素材库入口，README 附商用音乐版权提醒（仓库为 public）。
