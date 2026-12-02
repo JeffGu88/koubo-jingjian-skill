@@ -1,24 +1,30 @@
 # -*- coding: utf-8 -*-
 """
-封面生成器（通用版 · 四角大字 · 高级滤镜）
+封面生成器（通用版 · 四角大字 · 原色无滤镜）
 =================================================
 用法:
     python3 make_cover.py --src <原视频> --title 努力温饱 --work <工作目录>
-                          [--time auto] [--crop auto] [--layout auto] [--retouch 40]
+                          [--time auto] [--crop auto] [--layout auto] [--retouch 0]
+
+滤镜：2026-12-02 起默认 **不加**（用户定：源片已美颜，滤镜会把肤色压暗压黄）。
+      只有明确传 --filter 才叠加电影感滤镜。
 
 封面来源（2026-12-02 用户定为默认）：先美颜祛斑祛痣，**加字幕之前**从
     「美颜无字幕」中间片截帧；禁止从带字幕的最终成片抽封面。
+    源片已经祛斑祛痣，封面不再做任何祛斑祛痣：默认 --retouch 0（两个处理都跳过）。
+    只有源片未美颜时才手动给 --retouch >0；100 禁止用于美颜素材（会做成鬼脸）。
 
 流程:
     1) 自动选帧：从视频中挑一帧人物清晰、面部在画面上部的画面
        （无 cv2/mediapipe，用「锐度 + 上部肤色集中度 + 眼部睁开度」打分）
        然后自动裁成 3:4 (1080x1440)。从视频截取的封面帧不做水平翻转。
-    2) 频率分离祛斑 + 祛痣：先对局部暗斑正向提亮，再按局部肤色参考清掉脸颊/下巴的
-       离散斑点与痣；高频毛孔纹理原样保留，不手绘、不磨皮、不改五官
-       （--retouch 强度档位，40 = 默认；100 会在美颜后素材上叠加过度，把脸做成「鬼脸」，禁止用于成片抽帧）
-    3) 电影感滤镜：低饱和 / 阴影偏青高光偏暖 / 柔和 S 曲线 / 轻暗角 / 细颗粒（只作用于底图）
+    2) 频率分离祛斑 + 祛痣（仅当 --retouch >0）：默认 0，完全跳过两个处理，
+       封面直接用已美颜的源帧；手动开启时才提亮暗斑并清掉脸颊/下巴的离散斑点与痣，
+       高频毛孔纹理原样保留，不手绘、不磨皮、不改五官
+       （100 会在美颜后素材上叠加过度，把脸做成「鬼脸」，禁止用于成片抽帧）
+    3) 底图：默认原色直出，不调色（--filter 才加电影感滤镜：低饱和 / 阴影偏青高光偏暖 /
+       S 曲线 / 轻暗角 / 细颗粒，只作用底图）
     4) 标题文字：Aa研宋，金色 #EBC350 + 黑色描边 12px + 60% 黑阴影（偏移 3,14）
-       文字层在滤镜之后叠加，保持金色鲜艳不受调色影响
 
 排版（--layout auto 会按字数自动选）：
     ≤4 字且无副标题  四角（左上 / 右上 / 左下 / 右下）—— 已验证的默认样式
@@ -740,7 +746,9 @@ def main():
     ap.add_argument('--crop', default='auto', help='裁剪区 left,top,right,bottom，auto=自动')
     ap.add_argument('--layout', default='auto',
                     help='auto/corners/diagonal/ring/pyramid/vertical/bottom')
-    ap.add_argument('--retouch', type=int, default=40, help='封面祛斑强度 0-100（默认 40，100 会在美颜素材上过度处理）')
+    ap.add_argument('--retouch', type=int, default=0, help='封面祛斑祛痣强度 0-100（默认 0 = 完全跳过；源片未美颜时才手动开；100 禁止用于美颜素材）')
+    ap.add_argument('--filter', action='store_true', help='加电影感滤镜（默认不加；用户明确要时才开）')
+    ap.add_argument('--no-filter', action='store_true', help=argparse.SUPPRESS)  # 兼容旧调用，默认已无滤镜
     ap.add_argument('--size', type=int, default=0, help='强制主标题字号，0=按字数自动')
     ap.add_argument('--sub-size', type=int, default=0, help='强制副标题字号，0=自动')
     args = ap.parse_args()
@@ -777,7 +785,7 @@ def main():
     # 2) 频率分离祛斑 + 电影感滤镜（中间结果不再写盘，省两次 1.8MB PNG 编码）
     retouched = frequency_sep_retouch(base, strength=args.retouch)
     retouched = remove_spots_moles(retouched, strength=args.retouch)
-    canvas = cinematic(retouched)
+    canvas = cinematic(retouched) if args.filter else base
 
     # 3) 文字层
     # 规则：主标题 >4 字 或 带副标题 -> 底部排版（副标题在主标题下方一行）
