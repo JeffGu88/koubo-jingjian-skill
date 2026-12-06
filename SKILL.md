@@ -67,10 +67,11 @@ python3 $S/make_cover.py --src <美颜无字幕中间片> --title <主标题> \
 ## 五、BGM（默认不加；指定素材则直接在 ChatCut 里做）
 
 - **用户没指定 BGM 素材 → 完全不加**，交付纯人声版，跳过本节。
+- **BGM 不要淡入淡出**：整段音乐首尾恒电平，不加 fadeIn/fadeOut。循环拼接处的 2s 等功率交叉淡化是接缝处理，不算首尾淡入淡出。
 - 本 skill 自带 3 个常用 BGM：`assets/bgm/`（`huanghun.mp3` / `xilou.mp3` / `yinde.mp3`），时长、电平、raw 直链与音量算法见 `assets/bgm/MANIFEST.md`；用户在别的 AI 上也可按直链下载调用。
 - 指定素材 → **直接在 ChatCut 时间线上做**，**不闪避**、不走 `loop→eq→mix` 外部链（2026-12-02 用户定，覆盖旧链）。其他剪辑软件用等价操作：新建音轨、关闭 ducking、设固定音量。
   1. 原曲短于成片：先用 `bgm_mix.py loop` 只生成等功率交叉淡化循环铺满时长（**不做** EQ/混响/闪避）。
-  2. `push_asset` 导入 → `edit_track action=create type=audio audioDucking:null`（明确关闪避）→ `edit_item` 铺满时间线，`decibelAdjustment=<目标BGM RMS − 音乐素材RMS>`，尾部 `fadeOutDurationFrames:60`。
+  2. `push_asset` 导入 → `edit_track action=create type=audio audioDucking:null`（明确关闪避）→ `edit_item` 铺满时间线，`decibelAdjustment=<目标BGM RMS − 音乐素材RMS>`，`fadeInDurationFrames:0, fadeOutDurationFrames:0`（不要淡入淡出）。
      - 目标 BGM RMS = 人声 RMS − **14.9 dB**（18% 口径）；`decibelAdjustment = 目标RMS − 音乐素材RMS`。
      - 《运气努力》实测：音乐循环 −14.91、人声 −36.11 → 目标 −51.01 → dB **−36.3**，导出后 BGM 分量 −51.16 ✅
   3. `export format=video resolution=1080p fps=59.94 codec=h264` 导出。
@@ -80,7 +81,9 @@ python3 $S/make_cover.py --src <美颜无字幕中间片> --title <主标题> \
 
 ## 六、导出与交付（脚本）
 
-剪辑工具导出 **1080p / 59.94fps / H.264** 后：
+**生成完成不要立即导出**：精剪/字幕/封面/混音做完先停在工程状态，把结果给用户看、等明确指令再导出。用户没说「导出」就只改工程，不跑本节任何导出命令——后面还可能继续改剪辑点、字幕、片尾长度，提前导出就白做了。
+
+用户明确要求导出后，剪辑工具导出 **1080p / 59.94fps / H.264** 后：
 
 ```bash
 # BGM 已在 ChatCut 内加好；如需整体响度归一，用 ffmpeg volume+alimiter（见第五节），
@@ -109,4 +112,4 @@ Python 3 + `numpy` + `Pillow`；`ffmpeg` / `ffprobe`。字体 `assets/Aa研宋.t
 
 ## 本次要变的项（用户一句话覆盖，不写=全部默认）
 
-改标题/副标题、BGM 素材与音量、字幕位置、字幕字符替换、剪头尾、指定封面帧、画中画位置。
+改标题/副标题、BGM 素材与音量、字幕位置、字幕字符替换、剪头尾、指定封面帧、画中画位置。默认永远：BGM 无淡入淡出、生成完成不立即导出。

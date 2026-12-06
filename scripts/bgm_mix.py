@@ -107,11 +107,8 @@ def cmd_loop(args):
     out[nA:] = B[FS:]
     out = out[:int(TARGET * SR)]
 
-    # 首尾淡入淡出
-    t = np.arange(len(out)) / SR
-    fade_in = np.minimum(1.0, np.maximum(0.0, t / 1.0))
-    fade_out = np.minimum(1.0, np.maximum(0.0, (TARGET - t) / 1.8))
-    out *= (fade_in * fade_out)[:, None]
+    # 首尾淡入淡出：2026-12-07 用户定版，不要淡入淡出，整段恒电平
+    # （接缝处的 2s 等功率交叉淡化仍保留，那是循环拼接，不是首尾 fade）
 
     raw = os.path.join(work, 'music_loop.f32')
     out.astype(np.float32).tofile(raw)
